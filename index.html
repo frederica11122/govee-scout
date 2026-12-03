@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>美式房屋勘景参考评估系统 | Scouting Reference Evaluator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans SC"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          colors: {
+            paper: '#F8F9FA',
+            ink: '#111827',
+            clapper: {
+              DEFAULT: '#FF5722',
+              hover: '#F4511E',
+              light: '#FFF3EF',
+              border: '#FFCCBC',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+      background-color: #F8F9FA;
+      color: #111827;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    input[type="range"].scouting-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: #E5E7EB;
+      outline: none;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    input[type="range"].scouting-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #FF5722;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(255, 87, 34, 0.45);
+      cursor: pointer;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+
+    input[type="range"].scouting-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      background: #F4511E;
+    }
+
+    input[type="range"].scouting-slider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #FF5722;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(255, 87, 34, 0.45);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    #radar-polygon, .radar-point {
+      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .director-grid-bg {
+      background-image: radial-gradient(#D1D5DB 0.75px, transparent 0.75px);
+      background-size: 16px 16px;
+    }
+
+    /* 打印与导出 PDF 专属样式 */
+    @media print {
+      body {
+        background: #FFFFFF !important;
+        color: #111827 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-container {
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .print-grid {
+        display: block !important;
+      }
+      .print-col {
+        width: 100% !important;
+        position: static !important;
+        margin-bottom: 16px !important;
+      }
+      section {
+        box-shadow: none !important;
+        border: 1px solid #D1D5DB !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        margin-bottom: 14px !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-orange-100 selection:text-orange-900">
+
+  <!-- 顶部导航栏 -->
+  <header class="bg-white border-b border-gray-200 sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gray-900 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <svg class="w-5 h-5 text-[#FF5722]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 11v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8H4Z"/>
+            <path d="m4 11-.88-2.87a2 2 0 0 1 1.33-2.5l11.48-3.5a2 2 0 0 1 2.5 1.32l.87 2.87L4 11.01Z"/>
+            <path d="m6.6 4.99 3.38 4.2"/>
+            <path d="m11.86 3.38 3.38 4.2"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-gray-900">
+              美式房屋勘景参考评估系统
+            </h1>
+          </div>
+          <p class="text-xs text-gray-500 hidden sm:block">
+            拍摄团队勘景筛查参考工具 · 最终选址以品牌方 Brief 及实际要求为准
+          </p>
+        </div>
+      </div>
+
+      <!-- 操作按钮组（含重置 + 导出下拉菜单） -->
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          onclick="resetForm()"
+          class="px-3 py-2 text-xs sm:text-sm font-medium text-gray-600 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+        >
+          重置表单
+        </button>
+
+        <!-- 导出下拉菜单容器 -->
+        <div class="relative" id="export-dropdown-wrapper">
+          <button
+            type="button"
+            id="export-menu-btn"
+            onclick="toggleExportMenu(event)"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-[#FF5722] hover:bg-[#F4511E] rounded-lg shadow-sm transition-all active:scale-[0.98]"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>导出勘景参考单</span>
+            <svg class="w-3.5 h-3.5 ml-0.5 transition-transform duration-150" id="export-chevron" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          <!-- 下拉选项面板 -->
+          <div
+            id="export-dropdown-menu"
+            class="hidden absolute right-0 mt-2 w-60 rounded-xl bg-white shadow-xl border border-gray-200 py-1.5 z-50 origin-top-right"
+          >
+            <button
+              type="button"
+              onclick="exportAsPDF()"
+              class="w-full px-4 py-2.5 text-left hover:bg-orange-50/80 flex items-start gap-3 transition-colors group"
+            >
+              <span class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 mt-0.5 font-mono text-[10px] font-bold border border-rose-200">
+                PDF
+              </span>
+              <div>
+                <div class="text-xs font-bold text-gray-900 group-hover:text-[#FF5722]">导出 PDF 勘景报告</div>
+                <div class="text-[11px] text-gray-500 mt-0.5">生成排版完整的 PDF 文件（含雷达图）</div>
+              </div>
+            </button>
+
+            <div class="my-1 border-t border-gray-100"></div>
+
+            <button
+              type="button"
+              onclick="copyReportText()"
+              class="w-full px-4 py-2.5 text-left hover:bg-orange-50/80 flex items-start gap-3 transition-colors group"
+            >
+              <span class="w-7 h-7 rounded-lg bg-gray-100 text-gray-700 flex items-center justify-center shrink-0 mt-0.5 font-mono text-[10px] font-bold border border-gray-200">
+                TXT
+              </span>
+              <div>
+                <div class="text-xs font-bold text-gray-900 group-hover:text-[#FF5722]">复制纯文本参考单</div>
+                <div class="text-[11px] text-gray-500 mt-0.5">一键复制明细，方便粘贴至微信/飞书群</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onclick="downloadTxtFile()"
+              class="w-full px-4 py-2.5 text-left hover:bg-orange-50/80 flex items-start gap-3 transition-colors group"
+            >
+              <span class="w-7 h-7 rounded-lg bg-sky-50 text-sky-700 flex items-center justify-center shrink-0 mt-0.5 font-mono text-[10px] font-bold border border-sky-200">
+                DOC
+              </span>
+              <div>
+                <div class="text-xs font-bold text-gray-900 group-hover:text-[#FF5722]">下载文本归档文件 (.txt)</div>
+                <div class="text-[11px] text-gray-500 mt-0.5">保存为本地文本档案留存</div>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 品牌方准则提示横幅 -->
+  <div class="bg-amber-50/90 border-b border-amber-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-2 text-xs text-amber-950">
+      <span class="px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-900 font-mono font-bold text-[11px] shrink-0">参考声明</span>
+      <span>本系统用于帮助拍摄团队在勘景阶段快速对齐基础结构、屋檐安装与画面净空参考标准；<strong>最终拍摄点位确认须以品牌方具体 Brief 与沟通要求为准</strong>。</span>
+    </div>
+  </div>
+
+  <!-- 主内容区 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print-container">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start print-grid">
+
+      <!-- ==================== 左侧栏：评估输入区 (7列) ==================== -->
+      <div class="lg:col-span-7 space-y-6 print-col">
+
+        <!-- 卡片 1：候选点位信息与预设 -->
+        <section class="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-gray-900 text-white text-xs font-mono font-bold">SITE</span>
+              <h2 class="text-base font-bold text-gray-900">候选房屋信息与快速案例参考</h2>
+            </div>
+            <span class="text-xs text-gray-400 font-mono">SCOUTING REF</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+            <div class="sm:col-span-2">
+              <label for="location-name" class="block text-xs font-semibold text-gray-600 mb-1.5">
+                点位编号 / 位置备注
+              </label>
+              <input
+                type="text"
+                id="location-name"
+                value="点位 #01（美式两层浅色独栋候选）"
+                placeholder="例如：点位 #01 浅色两层大三角独栋..."
+                oninput="updateAll()"
+                class="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[#FF5722] focus:ring-2 focus:ring-orange-100 outline-none transition-all"
+              />
+            </div>
+            <div>
+              <label for="scout-date" class="block text-xs font-semibold text-gray-600 mb-1.5">
+                勘景日期
+              </label>
+              <input
+                type="date"
+                id="scout-date"
+                onchange="updateAll()"
+                class="w-full px-3 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[#FF5722] outline-none transition-all"
+              />
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-gray-100 no-print">
+            <p class="text-xs font-medium text-gray-500 mb-2.5">快速填充典型勘景参考样本：</p>
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onclick="applyPreset('ideal')"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"
+              >
+                1. 高匹配样本（适配参考）
+              </button>
+              <button
+                type="button"
+                onclick="applyPreset('viable')"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition-colors"
+              >
+                2. 常规可用样本（可用参考）
+              </button>
+              <button
+                type="button"
+                onclick="applyPreset('conditional')"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors"
+              >
+                3. 需规避调整样本（有条件）
+              </button>
+              <button
+                type="button"
+                onclick="applyPreset('rejected')"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition-colors"
+              >
+                4. 触发一票否决样本
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 卡片 2：一票否决前置排除项 -->
+        <section id="redline-section" class="bg-white rounded-2xl border-2 border-gray-200 p-5 sm:p-6 shadow-sm transition-colors">
+          <div class="flex items-start justify-between gap-3 mb-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-rose-600 text-white text-xs font-mono font-bold">GATE 0</span>
+                <h2 class="text-base font-bold text-gray-900">一票否决排除项（通用排雷）</h2>
+              </div>
+              <p class="text-xs text-gray-500 mt-1">
+                勾选任意一项将标记为「一票否决淘汰」（若品牌方 Brief 有特殊豁免或定制要求，请另行核对）
+              </p>
+            </div>
+            <span id="redline-counter" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 shrink-0">
+              未触发否决项
+            </span>
+          </div>
+
+          <div class="space-y-2.5 mt-4" id="redline-list"></div>
+        </section>
+
+        <!-- 卡片 3：七维量化评估滑块 -->
+        <section id="dimensions-section" class="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-sm transition-opacity">
+          <div class="flex items-start justify-between gap-3 mb-5">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-[#FF5722] text-white text-xs font-mono font-bold">CORE 1-7</span>
+                <h2 class="text-base font-bold text-gray-900">七维量化参考评分（1 - 5 分制）</h2>
+              </div>
+              <p class="text-xs text-gray-500 mt-1">
+                拖动滑块或点击下方 1~5 分快捷档位按钮设分，实时计算百分制参考分
+              </p>
+            </div>
+            <span class="text-xs font-mono text-gray-400 shrink-0">TOTAL 100%</span>
+          </div>
+
+          <div class="space-y-6" id="sliders-container"></div>
+        </section>
+
+        <!-- 卡片 4：附加项 — 车库配置与搭景空间 -->
+        <section id="bonus-section" class="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-sm transition-opacity">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-gray-800 text-white text-xs font-mono font-bold">ADD-ON</span>
+              <h2 class="text-base font-bold text-gray-900">附加项：车库配置与搭景空间</h2>
+            </div>
+            <span class="text-xs font-mono font-semibold text-[#FF5722]">BONUS +0 ~ +5</span>
+          </div>
+          <p class="text-xs text-gray-500 mb-4">
+            建筑本身自带车库为优选加分项；若无原生车库，场地须预留充足且平整的空地，支持临时搭建车库结构（同时可按需评估临街平整车库门亮点）。
+          </p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" id="bonus-options">
+            <label class="cursor-pointer">
+              <input type="radio" name="garage-bonus" value="0" class="peer sr-only" onchange="updateAll()" />
+              <div class="p-3.5 rounded-xl border border-gray-200 bg-gray-50 peer-checked:bg-orange-50/70 peer-checked:border-[#FF5722] peer-checked:ring-1 peer-checked:ring-[#FF5722] transition-all h-full">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-xs font-bold text-gray-900">无车库且难搭景</span>
+                  <span class="text-xs font-mono font-bold text-gray-500">+0 分</span>
+                </div>
+                <p class="text-[11px] text-gray-500 leading-relaxed">无原生车库，且场地空间不足以支撑临时搭建车库结构。</p>
+              </div>
+            </label>
+
+            <label class="cursor-pointer">
+              <input type="radio" name="garage-bonus" value="3" class="peer sr-only" onchange="updateAll()" />
+              <div class="p-3.5 rounded-xl border border-gray-200 bg-gray-50 peer-checked:bg-orange-50/70 peer-checked:border-[#FF5722] peer-checked:ring-1 peer-checked:ring-[#FF5722] transition-all h-full">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-xs font-bold text-gray-900">可搭景 / 侧向车库</span>
+                  <span class="text-xs font-mono font-bold text-[#FF5722]">+3 分</span>
+                </div>
+                <p class="text-[11px] text-gray-500 leading-relaxed">预留充足平整空地可临时搭车库，或现有侧向/单车库可用。</p>
+              </div>
+            </label>
+
+            <label class="cursor-pointer">
+              <input type="radio" name="garage-bonus" value="5" checked class="peer sr-only" onchange="updateAll()" />
+              <div class="p-3.5 rounded-xl border border-gray-200 bg-gray-50 peer-checked:bg-orange-50/70 peer-checked:border-[#FF5722] peer-checked:ring-1 peer-checked:ring-[#FF5722] transition-all h-full">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-xs font-bold text-gray-900">原生车库 + 临街平整门</span>
+                  <span class="text-xs font-mono font-bold text-[#FF5722]">+5 分</span>
+                </div>
+                <p class="text-[11px] text-gray-500 leading-relaxed">自带车库加分，且具备临街平整车库门可作第二视觉亮点。</p>
+              </div>
+            </label>
+          </div>
+        </section>
+
+        <!-- 卡片 5：项目动态可讨论维度（按单次 Brief 灵活调整） -->
+        <section class="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-sm">
+          <div class="flex items-start justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-indigo-600 text-white text-xs font-mono font-bold">BRIEF SYNC</span>
+              <h2 class="text-base font-bold text-gray-900">项目动态可讨论维度（按单次 Brief 灵活调整）</h2>
+            </div>
+            <span id="dynamic-selected-count" class="text-xs font-mono font-semibold text-indigo-600 shrink-0">
+              已勾选 0 项
+            </span>
+          </div>
+          <p class="text-xs text-gray-500 mb-4">
+            非全局硬杠杠，按当次项目 Brief 与品牌诉求灵活勾选并填写现场备注；勾选后将自动纳入导出的勘景参考单。
+          </p>
+
+          <div class="space-y-2.5" id="dynamic-dimensions-list"></div>
+        </section>
+
+      </div>
+
+      <!-- ==================== 右侧栏：实时勘景结果看板 (5列) ==================== -->
+      <div class="lg:col-span-5 lg:sticky lg:top-20 space-y-6 print-col">
+
+        <!-- 综合参考得分与五级判定卡片 -->
+        <section id="verdict-card" class="bg-white rounded-2xl border-2 border-emerald-500/40 p-5 sm:p-6 shadow-md transition-all">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <span class="text-[11px] font-mono font-semibold uppercase tracking-wider text-gray-400">
+                REFERENCE SCORE (FOR SCOUTING)
+              </span>
+              <div class="flex items-baseline gap-2 mt-1">
+                <span id="total-score-display" class="text-5xl font-extrabold tracking-tight text-gray-900 font-mono">
+                  95
+                </span>
+                <span class="text-base font-semibold text-gray-400 font-mono">/ 100</span>
+              </div>
+              <p id="score-formula-breakdown" class="text-xs text-gray-500 font-mono mt-1.5">
+                七维加权基础分 90 + 附加车库分 5
+              </p>
+            </div>
+
+            <div class="text-right">
+              <span id="verdict-badge" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-xs">
+                <span id="verdict-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                <span id="verdict-title">1. 适配参考</span>
+              </span>
+              <p id="verdict-subtitle" class="text-xs font-medium text-emerald-700 mt-2">
+                高匹配度 · 建议提报品牌方确认
+              </p>
+            </div>
+          </div>
+
+          <div class="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden mt-4">
+            <div id="score-progress-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 95%;"></div>
+          </div>
+
+          <div id="verdict-rule-note" class="mt-4 p-3 rounded-xl bg-emerald-50/80 border border-emerald-200/80 text-xs text-emerald-900 leading-relaxed">
+            <strong>勘景参考结论：</strong>高度契合两层浅色美式独栋、均匀人字大三角、≥8cm 平整屋檐与开阔前院参考标准；最终拍摄点位仍需结合品牌方 Brief 拍板。
+          </div>
+        </section>
+
+        <!-- 七维能力雷达图卡片 -->
+        <section class="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-sm director-grid-bg">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h3 class="text-sm font-bold text-gray-900">七维场地能力雷达图</h3>
+              <p class="text-[11px] text-gray-500 font-mono">7-AXIS SCOUTING PROFILE (1-5 SCALE)</p>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs font-medium text-gray-600 bg-white/90 px-2.5 py-1 rounded-lg border border-gray-200">
+              <span class="w-2.5 h-2.5 rounded-xs bg-[#FF5722]"></span>
+              <span>当前点位分布</span>
+            </div>
+          </div>
+
+          <div class="w-full flex justify-center items-center py-2">
+            <svg id="radar-svg" viewBox="0 0 400 320" class="w-full max-w-[380px] h-auto overflow-visible select-none">
+              <g id="radar-grid"></g>
+              <g id="radar-axes"></g>
+              <g id="radar-scale-labels"></g>
+              <polygon
+                id="radar-polygon"
+                points=""
+                fill="rgba(255, 87, 34, 0.22)"
+                stroke="#FF5722"
+                stroke-width="2.5"
+                stroke-linejoin="round"
+              />
+              <g id="radar-points"></g>
+              <g id="radar-labels"></g>
+            </svg>
+          </div>
+
+          <div id="mini-scores-grid" class="grid grid-cols-7 gap-1 pt-3 border-t border-gray-200/80 bg-white/85 rounded-xl p-2"></div>
+        </section>
+
+        <!-- 现场勘景与拍摄参考建议卡片 -->
+        <section class="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-[#FF5722]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+              </svg>
+              <h3 class="text-sm font-bold text-gray-900">现场勘景与执行参考提示</h3>
+            </div>
+            <span class="text-[11px] font-mono text-gray-400">FIELD REFERENCE</span>
+          </div>
+
+          <ul id="advice-list" class="space-y-2.5 text-xs text-gray-700 leading-relaxed"></ul>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <footer class="border-t border-gray-200 bg-white py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-gray-500">
+      <span>美式房屋场景选择标准 · 拍摄团队勘景参考工具（最终以品牌方要求为准）</span>
+      <span class="font-mono">七维权重：层数28% · 墙色16% · 三角16% · 檐宽16% · 留白10% · 净空8% · 前院6%</span>
+    </div>
+  </footer>
+
+  <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 pointer-events-none transition-all duration-300 no-print">
+    <div class="bg-gray-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-xs sm:text-sm font-medium border border-gray-700">
+      <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+      <span id="toast-message">操作成功！</span>
+    </div>
+  </div>
+
+  <script>
+    // 1. 一票否决前置排除项
+    const RED_LINES = [
+      {
+        id: 'rl_cn_style',
+        title: '中式建筑特征或中式园林/联排外观',
+        desc: '含明显中式造型、飞檐/琉璃瓦、防盗网或典型国内联排/自建房外观，与美式住宅场景严重违和。'
+      },
+      {
+        id: 'rl_eu_style',
+        title: '强欧式或城堡式建筑特征',
+        desc: '含欧式雕花立柱、城堡尖塔、多石砖堆砌或强欧式/地中海造型，偏离美式住宅基准画像。'
+      },
+      {
+        id: 'rl_dark_absorptive',
+        title: '重度吸光墙面、大面积红砖或主色深色',
+        desc: '墙体为大面积红砖、深棕、深灰、藏青/墨色等低反射墙面，洗墙光效易被吞噬或色彩失真。'
+      },
+      {
+        id: 'rl_eave_invalid',
+        title: '安装面不足 8cm、结构断层/回转或无大三角顶',
+        desc: '屋檐安装净宽 < 8cm、存在高低落差/转角回转断层导致无法连续走线，或缺少可用大三角结构。'
+      },
+      {
+        id: 'rl_heavy_occlusion',
+        title: '正面核心三角屋檐被树木重度遮挡（超半数）',
+        desc: '房屋正面及核心三角屋檐被高大树木严重遮挡（超过 50%），且现场无法通过调整机位规避。'
+      }
+    ];
+
+    // 2. 七维量化评估细则
+    const DIMENSIONS = [
+      {
+        id: 'd1',
+        shortName: '建筑层数',
+        name: '建筑层数与体量',
+        weight: 0.28,
+        weightLabel: '28%',
+        defaultVal: 5,
+        levels: {
+          5: '标准 2 层美式独栋别墅，体量端正舒展，正立面层次与高度感极佳。',
+          4: '2 层美式独栋结构，体量比例较协调，满足核心全景构图需求。',
+          3: '2 层结构但局部体量偏紧凑，或次要立面存在轻微比例妥协。',
+          2: '单层住宅（1 层）或体量偏单薄，需结合镜头调度与品牌方 Brief 评估。',
+          1: '建筑体量严重失衡或结构形态不完整，难撑起主视觉画面。'
+        }
+      },
+      {
+        id: 'd2',
+        shortName: '墙面色系',
+        name: '墙面色系与反射率',
+        weight: 0.16,
+        weightLabel: '16%',
+        defaultVal: 5,
+        levels: {
+          5: '纯白或柔和米白色高反射浅色墙体，洗墙光晕还原度与均匀度极佳。',
+          4: '浅奶油色或极浅灰等高反射浅色系，反光表现稳定，色彩过渡自然。',
+          3: '偏暖或偏冷的浅色系，反射率尚可，现场需微调灯光与白平衡。',
+          2: '浅色度偏低或局部杂色较多，洗墙亮度需加大补偿。',
+          1: '反射率过低或色系杂乱，洗墙光效难以完整呈现。'
+        }
+      },
+      {
+        id: 'd3',
+        shortName: '三角形态',
+        name: '屋檐三角形态与坡度',
+        weight: 0.16,
+        weightLabel: '16%',
+        defaultVal: 5,
+        levels: {
+          5: '经典人字形大三角屋顶，两侧屋檐倾斜角度均匀适中，轮廓清晰利落。',
+          4: '具备典型人字形大三角，两侧坡度基本均匀，视觉辨识度高。',
+          3: '存在大三角轮廓，但坡度略陡或略缓，需结合机位框取调整。',
+          2: '三角形态偏小或坡度较极端，局部洗墙视觉张力受限。',
+          1: '缺乏清晰的人字形大三角结构，或屋檐角度严重失衡。'
+        }
+      },
+      {
+        id: 'd4',
+        shortName: '檐宽平整',
+        name: '屋檐安装安全宽度与平整度',
+        weight: 0.16,
+        weightLabel: '16%',
+        defaultVal: 4,
+        levels: {
+          5: '屋檐底沿或安装面净宽明显 ≥ 8cm，全程连续平整、无结构断层或高低落差，安装极稳固。',
+          4: '屋檐底沿或安装面净宽 ≥ 8cm，整体平整无断层，满足灯具安全安装要求。',
+          3: '安装面净宽卡在 8cm 临界线附近，局部有细微起伏，需现场实测固定方式。',
+          2: '安装面宽度偏窄或局部存在轻微落差，需定制安装点位。',
+          1: '安装面宽度不足或存在明显结构断层，灯具难以连续安装。'
+        }
+      },
+      {
+        id: 'd5',
+        shortName: '墙面留白',
+        name: '屋檐下方墙面留白',
+        weight: 0.10,
+        weightLabel: '10%',
+        defaultVal: 4,
+        levels: {
+          5: '大三角正下方拥有大面积连续干净的墙面，无窗户或杂物干扰，洗墙光晕完整铺开。',
+          4: '大三角正下方留白充足，仅边缘或局部有少量开窗，洗墙光晕主体完整。',
+          3: '正下方存在窗户或局部构件，需避开开窗区域布灯或控制光束范围。',
+          2: '三角正下方紧贴较大窗户，洗墙光晕在局部会被窗框/玻璃截断。',
+          1: '三角正下方几乎无连续墙面留白，洗墙光效严重受阻。'
+        }
+      },
+      {
+        id: 'd6',
+        shortName: '视线净空',
+        name: '正立面视线净空度',
+        weight: 0.08,
+        weightLabel: '8%',
+        defaultVal: 4,
+        levels: {
+          5: '房屋正面及核心三角屋檐无高大树木遮挡，且无架空电线横穿屋檐或树影干扰。',
+          4: '核心三角屋檐视线通透，仅侧缘有极轻度树枝或电线，可通过机位避开。',
+          3: '局部存在轻微树影或电线干扰，需调整拍摄角度或与现场沟通规避。',
+          2: '正面或屋檐边缘有较明显遮挡/树影，需谨慎评估机位可行性。',
+          1: '正立面视线受阻严重，干扰画面完整度。'
+        }
+      },
+      {
+        id: 'd7',
+        shortName: '前院纵深',
+        name: '前院草坪与机位纵深',
+        weight: 0.06,
+        weightLabel: '6%',
+        defaultVal: 4,
+        levels: {
+          5: '前院草坪平坦开阔，机位退让距离充裕，轻松拍出完整房屋且无穿帮。',
+          4: '前院较开阔平整，满足拍全屋的退让距离，画面干净无明显穿帮。',
+          3: '前院纵深适中，拍全屋需控制焦段与站位，注意规避边缘穿帮。',
+          2: '前院纵深偏紧，需借助广角或退至外侧空间寻找合适机位。',
+          1: '前院空间局促，拍全屋退让受限或易出现画面穿帮。'
+        }
+      }
+    ];
+
+    // 3. 项目动态可讨论维度（支持勾选 + 填写具体评估备注）
+    const DYNAMIC_DIMENSIONS = [
+      {
+        id: 'dyn_community',
+        title: '美式社区感',
+        desc: '当项目 Brief 需求“美式郊区街区感”或宽画幅全景需带出周边邻里建筑时，考察主拍摄屋左右两侧的建筑风格是否协调。',
+        placeholder: '填写现场邻里协调度记录（例如：左右均为浅色独栋，街区风貌一致）...'
+      },
+      {
+        id: 'dyn_foliage_view',
+        title: '植被形态与周边视野细节',
+        desc: '除基础防遮挡外，主打社区互动的项目可按需补充对前方道路/街道及邻近房屋可视度的叙事要求。',
+        placeholder: '填写门前道路/草坪灌木及邻近房屋视野情况...'
+      },
+      {
+        id: 'dyn_porch_entry',
+        title: '门廊形制与入户细节',
+        desc: '按需补充建筑装饰要求，涵盖前廊结构纵深（如带经典立柱的遮阳门廊、对称台阶平台）、门窗装饰线脚考究度及入户大门色彩搭配等。',
+        placeholder: '填写门廊立柱、台阶、门窗线脚及大门颜色细节...'
+      },
+      {
+        id: 'dyn_wall_sconce',
+        title: '外墙壁灯电位与灯具可替换度',
+        desc: '针对需要拍摄壁灯效果或联动测试多款壁灯产品的项目，需在勘景阶段核查外立面电路基础与原灯具可拆卸/替换条件。',
+        placeholder: '填写壁灯预留墙电位位置、数量及原灯具拆卸可行性...'
+      },
+      {
+        id: 'dyn_extra_brief',
+        title: '其他项目专项补充（按需扩展）',
+        desc: '如庭院美术置景/地面供电权限、夜间周边杂光控制等，视具体品牌方 Brief 灵活增补。',
+        placeholder: '填写当次品牌方 Brief 的其他专项评估说明...'
+      }
+    ];
+
+    const state = {
+      redLines: new Set(),
+      scores: {
+        d1: 5,
+        d2: 5,
+        d3: 5,
+        d4: 4,
+        d5: 4,
+        d6: 4,
+        d7: 4
+      },
+      bonus: 5,
+      dynamicSelected: new Set(),
+      dynamicNotes: {}
+    };
+
+    function init() {
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('scout-date').value = today;
+
+      renderRedLines();
+      renderSliders();
+      renderDynamicDimensions();
+      initRadarGrid();
+      updateAll();
+
+      // 点击页面空白处关闭导出下拉菜单
+      document.addEventListener('click', function (e) {
+        const wrapper = document.getElementById('export-dropdown-wrapper');
+        if (wrapper && !wrapper.contains(e.target)) {
+          closeExportMenu();
+        }
+      });
+    }
+
+    // 切换导出菜单显示
+    function toggleExportMenu(e) {
+      if (e) e.stopPropagation();
+      const menu = document.getElementById('export-dropdown-menu');
+      const chevron = document.getElementById('export-chevron');
+      const isHidden = menu.classList.contains('hidden');
+      if (isHidden) {
+        menu.classList.remove('hidden');
+        chevron.classList.add('rotate-180');
+      } else {
+        closeExportMenu();
+      }
+    }
+
+    function closeExportMenu() {
+      const menu = document.getElementById('export-dropdown-menu');
+      const chevron = document.getElementById('export-chevron');
+      if (menu) menu.classList.add('hidden');
+      if (chevron) chevron.classList.remove('rotate-180');
+    }
+
+    // 渲染 GATE 0 一票否决排除项（带清晰选中反馈）
+    function renderRedLines() {
+      const container = document.getElementById('redline-list');
+      container.innerHTML = RED_LINES.map(item => `
+        <label
+          id="rl-card-${item.id}"
+          class="flex items-start gap-3 p-3.5 rounded-xl border border-gray-200 bg-gray-50/70 hover:bg-rose-50/50 hover:border-rose-300 cursor-pointer transition-all select-none"
+        >
+          <input
+            type="checkbox"
+            id="${item.id}"
+            onchange="toggleRedLine('${item.id}', this.checked)"
+            class="mt-0.5 w-4 h-4 rounded border-gray-300 text-rose-600 focus:ring-rose-500 cursor-pointer accent-rose-600 shrink-0"
+          />
+          <div class="flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs sm:text-sm font-semibold text-gray-900">${item.title}</span>
+              <span id="rl-tag-${item.id}" class="hidden px-2 py-0.5 rounded text-[10px] font-bold bg-rose-600 text-white shrink-0">
+                已触发否决
+              </span>
+            </div>
+            <div class="text-xs text-gray-500 mt-0.5 leading-relaxed">${item.desc}</div>
+          </div>
+        </label>
+      `).join('');
+    }
+
+    // 渲染 CORE 1-7 七维量化评估滑块 + 1~5分快捷点击按钮
+    function renderSliders() {
+      const container = document.getElementById('sliders-container');
+      const levelLabels = ['1·偏弱', '2·待核', '3·基准', '4·良好', '5·优选'];
+
+      container.innerHTML = DIMENSIONS.map((dim, idx) => `
+        <div class="pb-5 ${idx < DIMENSIONS.length - 1 ? 'border-b border-gray-100' : ''}">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-md bg-gray-100 text-gray-800 text-xs font-mono font-bold flex items-center justify-center">
+                ${idx + 1}
+              </span>
+              <span class="text-sm font-bold text-gray-900">${dim.name}</span>
+              <span class="px-2 py-0.5 rounded bg-orange-50 text-[#FF5722] text-[11px] font-mono font-semibold">
+                权重 ${dim.weightLabel}
+              </span>
+            </div>
+            <span id="val-badge-${dim.id}" class="px-2.5 py-0.5 rounded-lg bg-gray-900 text-white text-xs font-mono font-bold">
+              ${state.scores[dim.id]} / 5 分
+            </span>
+          </div>
+
+          <div class="my-2.5">
+            <input
+              type="range"
+              id="slider-${dim.id}"
+              min="1"
+              max="5"
+              step="1"
+              value="${state.scores[dim.id]}"
+              oninput="onSliderChange('${dim.id}', this.value)"
+              class="scouting-slider"
+            />
+            <!-- 可直接点击切换分值的 1~5 档位按钮条 -->
+            <div class="grid grid-cols-5 gap-1.5 mt-2">
+              ${[1, 2, 3, 4, 5].map(num => `
+                <button
+                  type="button"
+                  id="step-btn-${dim.id}-${num}"
+                  onclick="onSliderChange('${dim.id}', ${num})"
+                  class="py-1 px-1 rounded-lg text-[11px] font-mono font-semibold border transition-all text-center cursor-pointer"
+                >
+                  ${levelLabels[num - 1]}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div id="desc-${dim.id}" class="mt-2 p-3 rounded-xl bg-gray-50 border border-gray-200/80 text-xs text-gray-700 leading-relaxed">
+            ${dim.levels[state.scores[dim.id]]}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // 渲染 BRIEF SYNC 项目动态可讨论维度（带勾选展开备注输入）
+    function renderDynamicDimensions() {
+      const container = document.getElementById('dynamic-dimensions-list');
+      container.innerHTML = DYNAMIC_DIMENSIONS.map((item, idx) => `
+        <div
+          id="dyn-card-${item.id}"
+          class="rounded-xl border border-gray-200 bg-indigo-50/20 hover:border-indigo-300 transition-all overflow-hidden"
+        >
+          <label class="flex items-start gap-3 p-3.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              id="${item.id}"
+              onchange="toggleDynamicDimension('${item.id}', this.checked)"
+              class="mt-0.5 w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer accent-indigo-600 shrink-0"
+            />
+            <div class="flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs sm:text-sm font-semibold text-gray-900">${idx + 1}. ${item.title}</span>
+                <span id="dyn-tag-${item.id}" class="hidden px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-600 text-white shrink-0">
+                  已纳入本次 Brief 核查
+                </span>
+              </div>
+              <div class="text-xs text-gray-600 mt-0.5 leading-relaxed">${item.desc}</div>
+            </div>
+          </label>
+          <div id="dyn-note-box-${item.id}" class="hidden px-3.5 pb-3.5 pt-0 pl-10">
+            <input
+              type="text"
+              id="dyn-note-${item.id}"
+              placeholder="${item.placeholder}"
+              oninput="onDynamicNoteChange('${item.id}', this.value)"
+              class="w-full px-3 py-2 text-xs bg-white border border-indigo-200 rounded-lg focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all text-gray-800"
+            />
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleRedLine(id, checked) {
+      if (checked) state.redLines.add(id);
+      else state.redLines.delete(id);
+      updateAll();
+    }
+
+    function toggleDynamicDimension(id, checked) {
+      if (checked) state.dynamicSelected.add(id);
+      else state.dynamicSelected.delete(id);
+      updateAll();
+    }
+
+    function onDynamicNoteChange(id, val) {
+      state.dynamicNotes[id] = val;
+    }
+
+    function onSliderChange(dimId, value) {
+      state.scores[dimId] = parseInt(value, 10);
+      updateAll();
+    }
+
+    function initRadarGrid() {
+      const cx = 200, cy = 160, maxR = 98;
+      const numAxes = DIMENSIONS.length;
+      const gridGroup = document.getElementById('radar-grid');
+      const axesGroup = document.getElementById('radar-axes');
+      const scaleGroup = document.getElementById('radar-scale-labels');
+      const labelsGroup = document.getElementById('radar-labels');
+
+      let gridHTML = '';
+      for (let level = 1; level <= 5; level++) {
+        const r = (maxR / 5) * level;
+        const pts = [];
+        for (let i = 0; i < numAxes; i++) {
+          const angle = (Math.PI * 2 * i) / numAxes - Math.PI / 2;
+          const x = cx + r * Math.cos(angle);
+          const y = cy + r * Math.sin(angle);
+          pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+        }
+        gridHTML += `<polygon points="${pts.join(' ')}" fill="${level % 2 === 0 ? 'rgba(249,250,251,0.75)' : 'none'}" stroke="#E5E7EB" stroke-width="1" />`;
+      }
+      gridGroup.innerHTML = gridHTML;
+
+      let axesHTML = '';
+      let labelsHTML = '';
+
+      DIMENSIONS.forEach((dim, i) => {
+        const angle = (Math.PI * 2 * i) / numAxes - Math.PI / 2;
+        const x = cx + maxR * Math.cos(angle);
+        const y = cy + maxR * Math.sin(angle);
+        axesHTML += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3,3" />`;
+
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+        const lx = x + cosA * 22;
+        const ly = y + sinA * 18;
+        let anchor = 'middle';
+        if (cosA > 0.25) anchor = 'start';
+        else if (cosA < -0.25) anchor = 'end';
+
+        labelsHTML += `
+          <g transform="translate(${lx.toFixed(1)}, ${ly.toFixed(1)})">
+            <text text-anchor="${anchor}" class="text-[10.5px] font-bold fill-gray-800">${dim.shortName}</text>
+            <text y="12" text-anchor="${anchor}" class="text-[9.5px] font-mono font-semibold fill-[#FF5722]">(${dim.weightLabel})</text>
+          </g>
+        `;
+      });
+
+      axesGroup.innerHTML = axesHTML;
+      labelsGroup.innerHTML = labelsHTML;
+
+      let scaleHTML = '';
+      for (let level = 1; level <= 5; level++) {
+        const y = cy - (maxR / 5) * level;
+        scaleHTML += `<text x="${cx + 4}" y="${y + 3}" class="text-[9px] font-mono fill-gray-400">${level}</text>`;
+      }
+      scaleGroup.innerHTML = scaleHTML;
+    }
+
+    function computeWeightedBase(scores) {
+      return DIMENSIONS.reduce((sum, dim) => sum + scores[dim.id] * dim.weight, 0) * 20;
+    }
+
+    function updateAll() {
+      const selectedBonus = document.querySelector('input[name="garage-bonus"]:checked');
+      state.bonus = selectedBonus ? parseInt(selectedBonus.value, 10) : 0;
+
+      // 更新 GATE 0 单项高亮
+      RED_LINES.forEach(item => {
+        const isChecked = state.redLines.has(item.id);
+        const card = document.getElementById(`rl-card-${item.id}`);
+        const tag = document.getElementById(`rl-tag-${item.id}`);
+        if (card) {
+          card.className = isChecked
+            ? 'flex items-start gap-3 p-3.5 rounded-xl border-2 border-rose-500 bg-rose-50/70 cursor-pointer transition-all select-none'
+            : 'flex items-start gap-3 p-3.5 rounded-xl border border-gray-200 bg-gray-50/70 hover:bg-rose-50/50 hover:border-rose-300 cursor-pointer transition-all select-none';
+        }
+        if (tag) {
+          tag.classList.toggle('hidden', !isChecked);
+        }
+      });
+
+      // 更新 BRIEF SYNC 单项高亮与备注框展开
+      document.getElementById('dynamic-selected-count').textContent = `已勾选 ${state.dynamicSelected.size} 项`;
+      DYNAMIC_DIMENSIONS.forEach(item => {
+        const isChecked = state.dynamicSelected.has(item.id);
+        const card = document.getElementById(`dyn-card-${item.id}`);
+        const tag = document.getElementById(`dyn-tag-${item.id}`);
+        const noteBox = document.getElementById(`dyn-note-box-${item.id}`);
+        if (card) {
+          card.className = isChecked
+            ? 'rounded-xl border-2 border-indigo-500 bg-indigo-50/50 transition-all overflow-hidden'
+            : 'rounded-xl border border-gray-200 bg-indigo-50/20 hover:border-indigo-300 transition-all overflow-hidden';
+        }
+        if (tag) tag.classList.toggle('hidden', !isChecked);
+        if (noteBox) noteBox.classList.toggle('hidden', !isChecked);
+      });
+
+      // 更新 CORE 1-7 滑块、档位按钮与说明文案
+      DIMENSIONS.forEach(dim => {
+        const val = state.scores[dim.id];
+        const slider = document.getElementById(`slider-${dim.id}`);
+        const badge = document.getElementById(`val-badge-${dim.id}`);
+        const desc = document.getElementById(`desc-${dim.id}`);
+
+        if (slider) {
+          slider.value = val;
+          const pct = ((val - 1) / 4) * 100;
+          slider.style.background = `linear-gradient(to right, #FF5722 0%, #FF5722 ${pct}%, #E5E7EB ${pct}%, #E5E7EB 100%)`;
+        }
+        if (badge) {
+          badge.textContent = `${val} / 5 分`;
+          badge.className = val <= 2
+            ? 'px-2.5 py-0.5 rounded-lg bg-amber-600 text-white text-xs font-mono font-bold'
+            : 'px-2.5 py-0.5 rounded-lg bg-gray-900 text-white text-xs font-mono font-bold';
+        }
+        if (desc) {
+          desc.textContent = dim.levels[val];
+        }
+        for (let n = 1; n <= 5; n++) {
+          const btn = document.getElementById(`step-btn-${dim.id}-${n}`);
+          if (btn) {
+            btn.className = n === val
+              ? 'py-1 px-1 rounded-lg text-[11px] font-mono font-bold border border-[#FF5722] bg-[#FF5722] text-white shadow-xs transition-all text-center cursor-pointer'
+              : 'py-1 px-1 rounded-lg text-[11px] font-mono font-medium border border-gray-200 bg-white text-gray-500 hover:border-orange-300 hover:text-gray-800 transition-all text-center cursor-pointer';
+          }
+        }
+      });
+
+      const hasRedLine = state.redLines.size > 0;
+      const redlineSection = document.getElementById('redline-section');
+      const redlineCounter = document.getElementById('redline-counter');
+      const dimsSection = document.getElementById('dimensions-section');
+      const bonusSection = document.getElementById('bonus-section');
+
+      if (hasRedLine) {
+        redlineSection.classList.remove('border-gray-200');
+        redlineSection.classList.add('border-rose-500', 'bg-rose-50/20');
+        redlineCounter.textContent = `已触发 ${state.redLines.size} 项否决`;
+        redlineCounter.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-rose-600 text-white shrink-0';
+        dimsSection.classList.add('opacity-65');
+        bonusSection.classList.add('opacity-65');
+      } else {
+        redlineSection.classList.add('border-gray-200');
+        redlineSection.classList.remove('border-rose-500', 'bg-rose-50/20');
+        redlineCounter.textContent = '未触发否决项';
+        redlineCounter.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 shrink-0';
+        dimsSection.classList.remove('opacity-65');
+        bonusSection.classList.remove('opacity-65');
+      }
+
+      const weightedBase = Math.round(computeWeightedBase(state.scores));
+      const finalScore = hasRedLine ? 0 : Math.min(100, weightedBase + state.bonus);
+      const verdict = evaluateVerdict(finalScore, hasRedLine, state.scores);
+
+      renderVerdictCard(finalScore, weightedBase, state.bonus, hasRedLine, verdict);
+      updateRadarChart(hasRedLine);
+      renderActionableAdvice(hasRedLine, verdict, state.scores, state.bonus);
+    }
+
+    function evaluateVerdict(score, hasRedLine, scores) {
+      const vals = DIMENSIONS.map(d => scores[d.id]);
+      const minScore = Math.min(...vals);
+      const coreHigh = scores.d1 >= 4 && scores.d2 >= 4 && scores.d3 >= 4 && scores.d4 >= 4;
+
+      if (hasRedLine || score < 45) {
+        return {
+          level: 5,
+          title: '5. 不建议推进（否决参考）',
+          subtitle: hasRedLine ? '触发排除项 · 常规不建议选' : '综合参考分低于 45 分',
+          borderClass: 'border-rose-500',
+          badgeClass: 'bg-rose-100 text-rose-800 border-rose-300',
+          dotClass: 'bg-rose-600',
+          subTextClass: 'text-rose-700',
+          barClass: 'bg-rose-600',
+          noteBoxClass: 'bg-rose-50 border-rose-200 text-rose-900',
+          summary: hasRedLine
+            ? '命中通用排除项，作为常规参考不建议推进；若品牌方 Brief 有专项豁免或特殊视觉方案，请以品牌方确认结果为准。'
+            : '多项核心结构与拍摄条件偏弱，作为常规勘景参考不建议推进，建议优先寻找更贴合基准画像的点位。'
+        };
+      }
+
+      if (score >= 88 && coreHigh) {
+        return {
+          level: 1,
+          title: '1. 高度适配（首选参考）',
+          subtitle: '契合度高 · 可重点提报品牌方',
+          borderClass: 'border-emerald-500/60',
+          badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+          dotClass: 'bg-emerald-500',
+          subTextClass: 'text-emerald-700',
+          barClass: 'bg-emerald-500',
+          noteBoxClass: 'bg-emerald-50/90 border-emerald-200 text-emerald-900',
+          summary: '高度贴合两层美式独栋、浅色高反射墙体、人字大三角及 ≥8cm 平整屋檐等核心参考标准，建议纳入首选提报库并由品牌方最终确认。'
+        };
+      }
+
+      if (score >= 75 && minScore >= 3) {
+        return {
+          level: 2,
+          title: '2. 常规可用（备选参考）',
+          subtitle: '基础达标 · 可作主力备选点位',
+          borderClass: 'border-sky-500/60',
+          badgeClass: 'bg-sky-100 text-sky-800 border-sky-300',
+          dotClass: 'bg-sky-500',
+          subTextClass: 'text-sky-700',
+          barClass: 'bg-sky-500',
+          noteBoxClass: 'bg-sky-50/90 border-sky-200 text-sky-900',
+          summary: '整体满足拍摄参考基准线，仅在个别维度存在轻微差异，可作为备选点位供品牌方结合单次 Brief 需求对比选择。'
+        };
+      }
+
+      if (score >= 60) {
+        return {
+          level: 3,
+          title: '3. 有条件参考（需补方案）',
+          subtitle: '存在短板 · 需配合规避或 Brief 确认',
+          borderClass: 'border-amber-500/60',
+          badgeClass: 'bg-amber-100 text-amber-800 border-amber-300',
+          dotClass: 'bg-amber-500',
+          subTextClass: 'text-amber-700',
+          barClass: 'bg-amber-500',
+          noteBoxClass: 'bg-amber-50/90 border-amber-200 text-amber-900',
+          summary: '部分维度存在短板（如层数、留白或遮挡），若需推进须提前制定拍摄/布光规避方案，并经品牌方评估接受后方可定案。'
+        };
+      }
+
+      return {
+        level: 4,
+        title: '4. 谨慎参考（偏离较多）',
+        subtitle: '匹配度偏低 · 仅作极端兜底参考',
+        borderClass: 'border-orange-500/60',
+        badgeClass: 'bg-orange-100 text-orange-800 border-orange-300',
+        dotClass: 'bg-orange-600',
+        subTextClass: 'text-orange-700',
+        barClass: 'bg-orange-600',
+        noteBoxClass: 'bg-orange-50/90 border-orange-200 text-orange-900',
+        summary: '综合参考得分偏低，多数核心条件需妥协或改造，建议优先勘察其他备选房屋，最终以品牌方要求为准。'
+      };
+    }
+
+    function renderVerdictCard(finalScore, baseScore, bonus, hasRedLine, verdict) {
+      const card = document.getElementById('verdict-card');
+      const scoreEl = document.getElementById('total-score-display');
+      const breakdownEl = document.getElementById('score-formula-breakdown');
+      const badgeEl = document.getElementById('verdict-badge');
+      const dotEl = document.getElementById('verdict-dot');
+      const titleEl = document.getElementById('verdict-title');
+      const subEl = document.getElementById('verdict-subtitle');
+      const barEl = document.getElementById('score-progress-bar');
+      const noteEl = document.getElementById('verdict-rule-note');
+
+      card.className = `bg-white rounded-2xl border-2 ${verdict.borderClass} p-5 sm:p-6 shadow-md transition-all`;
+      scoreEl.textContent = hasRedLine ? 'DQ' : finalScore;
+      scoreEl.className = hasRedLine
+        ? 'text-5xl font-extrabold tracking-tight text-rose-600 font-mono'
+        : 'text-5xl font-extrabold tracking-tight text-gray-900 font-mono';
+
+      breakdownEl.textContent = hasRedLine
+        ? `已触发 ${state.redLines.size} 项否决项 · 仅作参考记录`
+        : `七维加权基础分 ${baseScore} + 附加车库分 ${bonus}`;
+
+      badgeEl.className = `inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm font-bold border ${verdict.badgeClass}`;
+      dotEl.className = `w-2.5 h-2.5 rounded-full ${verdict.dotClass}`;
+      titleEl.textContent = verdict.title;
+      subEl.className = `text-xs font-semibold mt-2 ${verdict.subTextClass}`;
+      subEl.textContent = verdict.subtitle;
+
+      barEl.className = `h-full rounded-full transition-all duration-300 ${verdict.barClass}`;
+      barEl.style.width = `${hasRedLine ? 100 : finalScore}%`;
+
+      noteEl.className = `mt-4 p-3 rounded-xl border text-xs leading-relaxed ${verdict.noteBoxClass}`;
+      noteEl.innerHTML = `<strong>勘景参考结论：</strong>${verdict.summary}`;
+    }
+
+    function updateRadarChart(hasRedLine) {
+      const cx = 200, cy = 160, maxR = 98;
+      const numAxes = DIMENSIONS.length;
+      const values = DIMENSIONS.map(d => (hasRedLine ? 0.4 : state.scores[d.id]));
+
+      const pts = [];
+      let pointsHTML = '';
+
+      values.forEach((val, i) => {
+        const r = (maxR / 5) * val;
+        const angle = (Math.PI * 2 * i) / numAxes - Math.PI / 2;
+        const x = cx + r * Math.cos(angle);
+        const y = cy + r * Math.sin(angle);
+        pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+
+        const pointColor = hasRedLine ? '#E11D48' : '#FF5722';
+        pointsHTML += `
+          <circle
+            cx="${x.toFixed(1)}"
+            cy="${y.toFixed(1)}"
+            r="4.5"
+            fill="${pointColor}"
+            stroke="#FFFFFF"
+            stroke-width="2"
+            class="radar-point"
+          />
+        `;
+      });
+
+      const polygon = document.getElementById('radar-polygon');
+      polygon.setAttribute('points', pts.join(' '));
+      polygon.setAttribute('fill', hasRedLine ? 'rgba(225, 29, 72, 0.18)' : 'rgba(255, 87, 34, 0.22)');
+      polygon.setAttribute('stroke', hasRedLine ? '#E11D48' : '#FF5722');
+
+      document.getElementById('radar-points').innerHTML = pointsHTML;
+
+      const miniGrid = document.getElementById('mini-scores-grid');
+      miniGrid.innerHTML = DIMENSIONS.map(dim => {
+        const s = state.scores[dim.id];
+        const colorClass = hasRedLine
+          ? 'text-gray-400'
+          : s >= 4
+            ? 'text-emerald-600'
+            : s === 3
+              ? 'text-gray-900'
+              : 'text-amber-600';
+        return `
+          <div class="text-center py-1">
+            <div class="text-[10px] text-gray-500 truncate">${dim.shortName}</div>
+            <div class="text-xs font-mono font-bold ${colorClass}">${hasRedLine ? '-' : s + '分'}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderActionableAdvice(hasRedLine, verdict, scores, bonus) {
+      const list = document.getElementById('advice-list');
+      const items = [];
+
+      if (hasRedLine) {
+        RED_LINES.forEach(rl => {
+          if (state.redLines.has(rl.id)) {
+            items.push({
+              type: 'danger',
+              text: `<strong>【否决项提示】${rl.title}：</strong>${rl.desc}`
+            });
+          }
+        });
+      } else {
+        if (scores.d4 >= 4 && scores.d5 >= 4) {
+          items.push({
+            type: 'good',
+            text: '<strong>屋檐与留白参考：</strong>安装面 ≥ 8cm 且下方留白较充足，有利于灯具连续安装与洗墙光晕呈现。'
+          });
+        } else if (scores.d4 <= 3 || scores.d5 <= 3) {
+          items.push({
+            type: 'warn',
+            text: '<strong>安装与留白核查：</strong>需现场核实屋檐底沿净宽是否满足 ≥ 8cm 及连续无断层，并留意下方开窗或构件对洗墙光晕的影响。'
+          });
+        }
+
+        if (scores.d6 <= 3) {
+          items.push({
+            type: 'warn',
+            text: '<strong>净空与遮挡参考：</strong>需关注正立面及核心三角屋檐附近的树木遮挡与架空电线，提前测试无遮挡机位。'
+          });
+        }
+
+        if (scores.d7 <= 3) {
+          items.push({
+            type: 'warn',
+            text: '<strong>前院机位参考：</strong>前院纵深较紧凑时，需提前确认拍全屋的退让站位与镜头焦段，避免画面穿帮。'
+          });
+        }
+
+        if (bonus === 5) {
+          items.push({
+            type: 'good',
+            text: '<strong>车库附加参考：</strong>具备车库与临街平整车库门条件，可作为项目需要时的补充视觉亮点。'
+          });
+        } else if (bonus === 3) {
+          items.push({
+            type: 'good',
+            text: '<strong>搭景空间参考：</strong>具备可利用空间或车库基础，若项目有车库或搭景需求可进一步评估可行性。'
+          });
+        }
+      }
+
+      if (state.dynamicSelected.size > 0) {
+        const names = Array.from(state.dynamicSelected)
+          .map(id => DYNAMIC_DIMENSIONS.find(d => d.id === id)?.title)
+          .filter(Boolean)
+          .join('、');
+        items.push({
+          type: 'good',
+          text: `<strong>项目动态维度同步：</strong>已勾选关注「${names}」，请结合当次品牌方 Brief 逐项对齐。`
+        });
+      }
+
+      items.push({
+        type: 'neutral',
+        text: '<strong>最终决策原则：</strong>本评估结果仅为勘景参考，最终选址及拍摄方案须以品牌方要求为准。'
+      });
+
+      list.innerHTML = items.map(item => {
+        const icon = item.type === 'good'
+          ? '<span class="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5 font-bold text-[10px]">✓</span>'
+          : item.type === 'danger'
+            ? '<span class="w-4 h-4 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 mt-0.5 font-bold text-[10px]">✕</span>'
+            : '<span class="w-4 h-4 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5 font-bold text-[10px]">i</span>';
+        return `<li class="flex items-start gap-2.5">${icon}<span>${item.text}</span></li>`;
+      }).join('');
+    }
+
+    function applyPreset(type) {
+      state.redLines.clear();
+      RED_LINES.forEach(rl => {
+        const cb = document.getElementById(rl.id);
+        if (cb) cb.checked = false;
+      });
+
+      const nameInput = document.getElementById('location-name');
+
+      if (type === 'ideal') {
+        nameInput.value = '点位 #01 浅色两层人字大三角独栋（高匹配参考）';
+        state.scores = { d1: 5, d2: 5, d3: 5, d4: 5, d5: 4, d6: 5, d7: 4 };
+        setBonusRadio(5);
+      } else if (type === 'viable') {
+        nameInput.value = '点位 #02 浅色两层美式住宅（常规可用参考）';
+        state.scores = { d1: 4, d2: 4, d3: 4, d4: 4, d5: 4, d6: 4, d7: 3 };
+        setBonusRadio(3);
+      } else if (type === 'conditional') {
+        nameInput.value = '点位 #03 单层/局部遮挡美式屋（有条件参考）';
+        state.scores = { d1: 2, d2: 4, d3: 3, d4: 3, d5: 3, d6: 3, d7: 4 };
+        setBonusRadio(3);
+      } else if (type === 'rejected') {
+        nameInput.value = '点位 #04 大面积红砖外墙房屋（触发否决参考）';
+        state.scores = { d1: 3, d2: 1, d3: 3, d4: 3, d5: 3, d6: 4, d7: 3 };
+        setBonusRadio(0);
+        state.redLines.add('rl_dark_absorptive');
+        document.getElementById('rl_dark_absorptive').checked = true;
+      }
+
+      updateAll();
+      showToast('已填充勘景参考样本数据');
+    }
+
+    function setBonusRadio(val) {
+      const radio = document.querySelector(`input[name="garage-bonus"][value="${val}"]`);
+      if (radio) radio.checked = true;
+    }
+
+    function resetForm() {
+      document.getElementById('location-name').value = '新候选勘景参考点位 #01';
+      state.redLines.clear();
+      RED_LINES.forEach(rl => {
+        const cb = document.getElementById(rl.id);
+        if (cb) cb.checked = false;
+      });
+      state.dynamicSelected.clear();
+      state.dynamicNotes = {};
+      DYNAMIC_DIMENSIONS.forEach(d => {
+        const cb = document.getElementById(d.id);
+        if (cb) cb.checked = false;
+        const noteInput = document.getElementById(`dyn-note-${d.id}`);
+        if (noteInput) noteInput.value = '';
+      });
+      state.scores = { d1: 4, d2: 4, d3: 4, d4: 4, d5: 4, d6: 4, d7: 4 };
+      setBonusRadio(0);
+      updateAll();
+      showToast('已重置勘景参考表单');
+    }
+
+    // 统一生成结构化报告文本
+    function buildReportData() {
+      const locName = document.getElementById('location-name').value.trim() || '未命名参考点位';
+      const dateStr = document.getElementById('scout-date').value || '未填写日期';
+      const hasRedLine = state.redLines.size > 0;
+      const weightedBase = Math.round(computeWeightedBase(state.scores));
+      const finalScore = hasRedLine ? 0 : Math.min(100, weightedBase + state.bonus);
+      const verdict = evaluateVerdict(finalScore, hasRedLine, state.scores);
+
+      const redLineList = hasRedLine
+        ? Array.from(state.redLines).map(id => RED_LINES.find(r => r.id === id)).filter(Boolean)
+        : [];
+
+      const dynamicList = Array.from(state.dynamicSelected).map(id => {
+        const item = DYNAMIC_DIMENSIONS.find(d => d.id === id);
+        return item ? { ...item, note: (state.dynamicNotes[id] || '').trim() } : null;
+      }).filter(Boolean);
+
+      const redLineReport = redLineList.length > 0
+        ? redLineList.map(r => `  - [否决项] ${r.title}`).join('\n')
+        : '  - 未勾选一票否决排除项';
+
+      const dimLines = DIMENSIONS.map((d, idx) =>
+        `  ${idx + 1}. ${d.name} (${d.weightLabel})：${state.scores[d.id]} / 5 分`
+      ).join('\n');
+
+      const dynLines = dynamicList.length > 0
+        ? dynamicList.map(d => `  - [Brief 关注] ${d.title}${d.note ? '（备注：' + d.note + '）' : ''}`).join('\n')
+        : '  - 未勾选特定项目动态维度（按当次 Brief 补充）';
+
+      const reportText = [
+        '==============================================',
+        '【美式房屋勘景参考单 · 拍摄团队参考用】',
+        '说明：本评估仅为拍摄团队勘景参考，最终选址以品牌方要求为准。',
+        `点位名称：${locName}`,
+        `勘景日期：${dateStr}`,
+        `参考得分：${hasRedLine ? 'DQ (触发否决项)' : finalScore + ' / 100 分'}`,
+        `参考结论：${verdict.title}`,
+        '----------------------------------------------',
+        '一、一票否决排除项核查：',
+        redLineReport,
+        '----------------------------------------------',
+        '二、七维量化参考评分：',
+        dimLines,
+        `  * 附加项（车库配置与搭景空间）：+${state.bonus} 分`,
+        '----------------------------------------------',
+        '三、项目动态可讨论维度（按单次 Brief 灵活调整）：',
+        dynLines,
+        '----------------------------------------------',
+        `四、参考说明：\n  ${verdict.summary}`,
+        '=============================================='
+      ].join('\n');
+
+      return { locName, dateStr, hasRedLine, weightedBase, finalScore, verdict, redLineList, dynamicList, reportText };
+    }
+
+    // 导出选项 1：生成排版完整的 PDF 勘景报告（调用专业打印视图保存 PDF）
+    function exportAsPDF() {
+      closeExportMenu();
+      const data = buildReportData();
+      const radarSvgEl = document.getElementById('radar-svg');
+      const radarSvgMarkup = radarSvgEl ? radarSvgEl.outerHTML : '';
+
+      const printWindow = window.open('', '_blank', 'width=920,height=1100');
+      if (!printWindow) {
+        // 如果浏览器拦截弹窗，回退触发当前页面打印
+        showToast('正在调起系统打印 / 另存为 PDF...');
+        setTimeout(() => window.print(), 200);
+        return;
+      }
+
+      const redLineHtml = data.redLineList.length > 0
+        ? data.redLineList.map(r => `<li style="color:#B91C1C;margin-bottom:4px;"><strong>[触发否决] ${r.title}：</strong>${r.desc}</li>`).join('')
+        : '<li style="color:#047857;">未勾选任何通用一票否决排除项（通过基础筛查）</li>';
+
+      const dimsRowsHtml = DIMENSIONS.map((d, idx) => `
+        <tr>
+          <td style="padding:8px 10px;border-bottom:1px solid #E5E7EB;font-weight:600;">${idx + 1}. ${d.name}</td>
+          <td style="padding:8px 10px;border-bottom:1px solid #E5E7EB;text-align:center;font-family:monospace;">${d.weightLabel}</td>
+          <td style="padding:8px 10px;border-bottom:1px solid #E5E7EB;text-align:center;font-weight:700;color:#FF5722;">${state.scores[d.id]} / 5 分</td>
+          <td style="padding:8px 10px;border-bottom:1px solid #E5E7EB;font-size:11px;color:#4B5563;">${d.levels[state.scores[d.id]]}</td>
+        </tr>
+      `).join('');
+
+      const dynHtml = data.dynamicList.length > 0
+        ? data.dynamicList.map(d => `
+            <li style="margin-bottom:6px;">
+              <strong>${d.title}</strong>
+              ${d.note ? `<div style="color:#3730A3;background:#EEF2FF;padding:4px 8px;border-radius:4px;margin-top:2px;font-size:11px;">现场记录：${d.note}</div>` : ''}
+            </li>
+          `).join('')
+        : '<li style="color:#6B7280;">本次未勾选特定动态维度（按当次品牌方 Brief 补充）</li>';
+
+      const printHtml = `
+        <!DOCTYPE html>
+        <html lang="zh-CN">
+        <head>
+          <meta charset="UTF-8" />
+          <title>勘景参考报告 - ${data.locName}</title>
+          <style>
+            @page { size: A4; margin: 16mm; }
+            body {
+              font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+              color: #111827;
+              line-height: 1.5;
+              margin: 0;
+              padding: 0;
+              -webkit-print-color-adjust: exact;
+              print-color-adjust: exact;
+            }
+            .header {
+              border-bottom: 2px solid #111827;
+              padding-bottom: 12px;
+              margin-bottom: 16px;
+              display: flex;
+              justify-content: space-between;
+              align-items: flex-end;
+            }
+            .disclaimer {
+              background: #FFFBEB;
+              border: 1px solid #FDE68A;
+              color: #78350F;
+              padding: 8px 12px;
+              border-radius: 6px;
+              font-size: 11px;
+              margin-bottom: 16px;
+            }
+            .summary-grid {
+              display: flex;
+              gap: 16px;
+              margin-bottom: 18px;
+            }
+            .score-box {
+              flex: 1;
+              border: 1.5px solid #D1D5DB;
+              border-radius: 10px;
+              padding: 14px;
+              background: #F9FAFB;
+            }
+            .radar-box {
+              width: 260px;
+              border: 1px solid #E5E7EB;
+              border-radius: 10px;
+              padding: 10px;
+              text-align: center;
+            }
+            .radar-box svg {
+              width: 230px !important;
+              height: auto !important;
+            }
+            h2 {
+              font-size: 13px;
+              background: #F3F4F6;
+              padding: 6px 10px;
+              border-left: 4px solid #FF5722;
+              margin: 16px 0 8px 0;
+            }
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              font-size: 12px;
+            }
+            th {
+              background: #111827;
+              color: #FFFFFF;
+              padding: 7px 10px;
+              text-align: left;
+              font-size: 11px;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div>
+              <div style="font-size:11px;color:#FF5722;font-weight:700;letter-spacing:1px;">LOCATION SCOUTING REFERENCE SHEET</div>
+              <h1 style="font-size:20px;margin:4px 0 0 0;">美式房屋勘景参考评估报告</h1>
+            </div>
+            <div style="text-align:right;font-size:12px;color:#4B5563;">
+              <div><strong>点位：</strong>${data.locName}</div>
+              <div><strong>日期：</strong>${data.dateStr}</div>
+            </div>
+          </div>
+
+          <div class="disclaimer">
+            <strong>参考声明：</strong>本报告仅用于帮助拍摄团队在勘景筛选阶段对齐基础结构与布光参考条件，<strong>最终拍摄点位确认须以品牌方具体 Brief 与沟通要求为准</strong>。
+          </div>
+
+          <div class="summary-grid">
+            <div class="score-box">
+              <div style="font-size:11px;color:#6B7280;font-weight:600;">综合参考评分</div>
+              <div style="font-size:34px;font-weight:800;color:${data.hasRedLine ? '#DC2626' : '#111827'};margin:4px 0;">
+                ${data.hasRedLine ? 'DQ (一票否决)' : data.finalScore + ' <span style="font-size:14px;color:#6B7280;">/ 100 分</span>'}
+              </div>
+              <div style="font-size:11px;color:#4B5563;margin-bottom:8px;">
+                ${data.hasRedLine ? '已触发排除否决项' : `七维加权基础分 ${data.weightedBase} 分 + 车库附加分 ${state.bonus} 分`}
+              </div>
+              <div style="display:inline-block;padding:4px 10px;border-radius:6px;background:#111827;color:#FFFFFF;font-size:12px;font-weight:700;">
+                ${data.verdict.title}
+              </div>
+              <p style="font-size:11px;color:#374151;margin:8px 0 0 0;">${data.verdict.summary}</p>
+            </div>
+            <div class="radar-box">
+              <div style="font-size:11px;font-weight:700;color:#374151;margin-bottom:4px;">七维场地能力分布</div>
+              ${radarSvgMarkup}
+            </div>
+          </div>
+
+          <h2>一、一票否决排除项核查</h2>
+          <ul style="font-size:12px;padding-left:18px;margin:6px 0;">
+            ${redLineHtml}
+          </ul>
+
+          <h2>二、七维量化参考评分明细</h2>
+          <table>
+            <thead>
+              <tr>
+                <th style="width:26%;">评估维度</th>
+                <th style="width:10%;text-align:center;">权重</th>
+                <th style="width:14%;text-align:center;">参考得分</th>
+                <th style="width:50%;">对应档位说明</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${dimsRowsHtml}
+              <tr style="background:#FFF7ED;">
+                <td style="padding:8px 10px;font-weight:600;">附加项：车库配置与搭景空间</td>
+                <td style="padding:8px 10px;text-align:center;font-family:monospace;">Bonus</td>
+                <td style="padding:8px 10px;text-align:center;font-weight:700;color:#FF5722;">+${state.bonus} 分</td>
+                <td style="padding:8px 10px;font-size:11px;color:#4B5563;">自带车库优选加分；无原生车库需预留充足平整空地支持临时搭景。</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h2>三、项目动态可讨论维度（按单次 Brief 灵活调整）</h2>
+          <ul style="font-size:12px;padding-left:18px;margin:6px 0;">
+            ${dynHtml}
+          </ul>
+
+          <script>
+            window.onload = function() {
+              setTimeout(function() {
+                window.print();
+              }, 250);
+            };
+          <\/script>
+        </body>
+        </html>
+      `;
+
+      printWindow.document.open();
+      printWindow.document.write(printHtml);
+      printWindow.document.close();
+      showToast('已生成 PDF 报告窗口，请在打印对话框中选择「另存为 PDF」');
+    }
+
+    // 导出选项 2：复制纯文本勘景参考单
+    function copyReportText() {
+      closeExportMenu();
+      const { reportText } = buildReportData();
+
+      const textarea = document.createElement('textarea');
+      textarea.value = reportText;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('纯文本勘景参考单已复制，可直接粘贴至群聊！');
+      } catch (err) {
+        showToast('复制失败，请尝试下载 .txt 文件');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // 导出选项 3：下载本地 .txt 档案
+    function downloadTxtFile() {
+      closeExportMenu();
+      const { locName, dateStr, reportText } = buildReportData();
+      const safeName = locName.replace(/[\\/:*?"<>|]/g, '_');
+      const blob = new Blob([reportText], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `勘景参考单_${safeName}_${dateStr}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已下载本地勘景参考单 (.txt)');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const msgEl = document.getElementById('toast-message');
+      msgEl.textContent = msg;
+      toast.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
+      }, 3000);
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
